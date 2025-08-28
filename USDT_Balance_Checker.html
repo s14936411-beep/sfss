@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>USDT Balance Checker - TRON Network</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 300;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 1.1em;
+        }
+
+        .form-section {
+            padding: 30px;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+            font-size: 1.1em;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            font-size: 1em;
+            transition: all 0.3s ease;
+            background: #f8f9fa;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+            margin-bottom: 15px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .status {
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 10px;
+            font-weight: 500;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .balance-display {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border: 1px solid #e1e5e9;
+            display: none;
+        }
+
+        .balance-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 0;
+            border-bottom: 1px solid #e1e5e9;
+        }
+
+        .balance-item:last-child {
+            border-bottom: none;
+        }
+
+        .balance-label {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .balance-value {
+            font-family: 'Courier New', monospace;
+            color: #667eea;
+            font-weight: 600;
+            font-size: 1.1em;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .example-addresses {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border: 1px solid #e1e5e9;
+        }
+
+        .example-addresses h4 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .example-address {
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            margin: 5px 0;
+            font-family: monospace;
+            font-size: 0.9em;
+            color: #667eea;
+            cursor: pointer;
+            border: 1px solid #e1e5e9;
+            transition: all 0.2s ease;
+        }
+
+        .example-address:hover {
+            background: #667eea;
+            color: white;
+            transform: translateY(-1px);
+        }
+
+        .info-box {
+            background: #e3f2fd;
+            color: #1565c0;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border: 1px solid #bbdefb;
+        }
+
+        .info-box h4 {
+            margin-bottom: 10px;
+            color: #0d47a1;
+        }
+
+        .info-box p {
+            margin-bottom: 8px;
+            font-size: 0.95em;
+        }
+
+        /* Status message animations */
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        @keyframes slideOut {
+            from {
+                transform: translateX(0);
+                opacity: 1;
+            }
+            to {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+        }
+
+        .status {
+            background: #e3f2fd;
+            color: #1565c0;
+            border: 1px solid #bbdefb;
+        }
+
+        .status.success {
+            background: #e8f5e8;
+            color: #155724;
+            border-color: #c3e6cb;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border-color: #f5c6cb;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌐 TronScan Integration Tool</h1>
+            <p>View live blockchain data directly from TronScan - No API calls required</p>
+        </div>
+
+        <div class="form-section">
+            <div class="info-box" style="background: #e8f5e8; color: #155724; border-color: #c3e6cb;">
+                <h4>🌐 Live TronScan Integration</h4>
+                <p>Enter a TRON address below to see live blockchain data directly from TronScan:</p>
+                <div class="form-group" style="margin-top: 15px;">
+                    <label for="tronScanAddress" style="color: #155724;">TRON Address for TronScan:</label>
+                    <input type="text" id="tronScanAddress" placeholder="Enter TRON address (e.g., TAMwXMkrLckZuV1VNnS5tFLZEnqbV7FsMY)" style="background: white; color: #333;">
+                </div>
+                <button class="btn" onclick="embedTronScan()" style="background: #17a2b8; color: white; margin-top: 10px;">Check Balance</button>
+            </div>
+            
+            <div id="tronScanEmbed" style="display: none; margin: 20px 0;">
+                <h4>📱 Live TronScan Data</h4>
+                <div style="background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                    <iframe id="tronScanFrame" style="width: 100%; height: 600px; border: none;" src=""></iframe>
+                </div>
+            </div>
+        </div>
+    </div>
+
+        <script>
+        // Show status messages
+        function showStatus(message, type = 'info') {
+            // Create a temporary status display
+            const statusDiv = document.createElement('div');
+            statusDiv.className = `status ${type}`;
+            statusDiv.textContent = message;
+            statusDiv.style.position = 'fixed';
+            statusDiv.style.top = '20px';
+            statusDiv.style.right = '20px';
+            statusDiv.style.zIndex = '1000';
+            statusDiv.style.padding = '15px 20px';
+            statusDiv.style.borderRadius = '10px';
+            statusDiv.style.boxShadow = '0 4px 6px rgba(0,0,0,0.1)';
+            statusDiv.style.animation = 'slideIn 0.3s ease';
+            
+            document.body.appendChild(statusDiv);
+            
+            // Remove after 3 seconds
+            setTimeout(() => {
+                statusDiv.style.animation = 'slideOut 0.3s ease';
+                setTimeout(() => {
+                    document.body.removeChild(statusDiv);
+                }, 300);
+            }, 3000);
+        }
+
+        // Embed TronScan in the page
+        function embedTronScan() {
+            const address = document.getElementById('tronScanAddress').value.trim();
+            
+            if (!address) {
+                showStatus('Please enter a TRON address first', 'error');
+                return;
+            }
+            
+            if (!address.startsWith('T')) {
+                showStatus('Invalid TRON address format. Address must start with "T"', 'error');
+                return;
+            }
+            
+            const tronScanUrl = `https://tronscan.org/#/address/${address}`;
+            document.getElementById('tronScanFrame').src = tronScanUrl;
+            document.getElementById('tronScanEmbed').style.display = 'block';
+            
+            // Scroll to the embedded TronScan
+            document.getElementById('tronScanEmbed').scrollIntoView({ behavior: 'smooth' });
+            
+            showStatus(`✅ TronScan embedded for address: ${address}`, 'success');
+        }
+
+        // Auto-focus on input when page loads
+        window.onload = function() {
+            document.getElementById('tronScanAddress').focus();
+        };
+    </script>
+</body>
+</html>

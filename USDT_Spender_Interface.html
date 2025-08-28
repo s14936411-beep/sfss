@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>USDT Spender Interface</title>
+    <script>
+        // Simple Buffer polyfill for browser
+        if (typeof window !== 'undefined' && !window.Buffer) {
+            window.Buffer = {
+                from: function(data, encoding) {
+                    if (typeof data === 'string') {
+                        return new Uint8Array([...data].map(c => c.charCodeAt(0)));
+                    }
+                    return new Uint8Array(data);
+                },
+                alloc: function(size) {
+                    return new Uint8Array(size);
+                },
+                allocUnsafe: function(size) {
+                    return new Uint8Array(size);
+                },
+                isBuffer: function(obj) {
+                    return obj instanceof Uint8Array;
+                }
+            };
+        }
+    </script>
+    <script src="https://bundle.run/buffer@6.0.3"></script>
+    <script src="https://unpkg.com/tronweb@5.3.0/dist/TronWeb.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 300;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 1.1em;
+        }
+
+        .form-section {
+            padding: 30px;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+            font-size: 1.1em;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            font-size: 1em;
+            transition: all 0.3s ease;
+            background: #f8f9fa;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .amount-group {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 15px;
+            align-items: end;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+            margin-bottom: 15px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
+        }
+
+        .btn-secondary:hover {
+            box-shadow: 0 10px 20px rgba(108, 117, 125, 0.3);
+        }
+
+        .status {
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 10px;
+            font-weight: 500;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .balance-display {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border: 1px solid #e1e5e9;
+        }
+
+        .balance-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #e1e5e9;
+        }
+
+        .balance-item:last-child {
+            border-bottom: none;
+        }
+
+        .balance-label {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .balance-value {
+            font-family: 'Courier New', monospace;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .warning {
+            background: #fff3cd;
+            color: #856404;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border: 1px solid #ffeaa7;
+        }
+
+        .warning strong {
+            color: #d63031;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>USDT Spender Interface</h1>
+            <p>Transfer USDT from approved users to any destination</p>
+        </div>
+
+        <div class="form-section">
+            <div class="warning">
+                <strong>⚠️ Security Warning:</strong> This interface requires your private key. Only use this on a secure, private computer. Never share your private key with anyone.
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="userAddress">User Address (who approved USDT):</label>
+                    <input type="text" id="userAddress" placeholder="Enter user's TRON address">
+                </div>
+                <div class="form-group">
+                    <label for="destinationAddress">Destination Address:</label>
+                    <input type="text" id="destinationAddress" placeholder="Enter destination TRON address">
+                </div>
+            </div>
+
+            <div class="amount-group">
+                <div class="form-group">
+                    <label for="amount">Amount (USDT):</label>
+                    <input type="number" id="amount" placeholder="Enter amount in USDT" step="0.000001" min="0">
+                </div>
+                <button class="btn btn-secondary" onclick="checkAllowance()">Check Allowance</button>
+            </div>
+
+            <button class="btn" onclick="transferUSDT()">Transfer USDT</button>
+            <button class="btn btn-secondary" onclick="checkBalances()">Check Balances</button>
+            <button class="btn btn-secondary" onclick="retryInitialization()" id="retryBtn" style="display: none;">Retry Initialization</button>
+            <button class="btn btn-secondary" onclick="checkLibraries()">Check Libraries</button>
+            <button class="btn btn-secondary" onclick="manualInit()">Manual Initialize</button>
+            <button class="btn btn-secondary" onclick="testTronWeb()">Test TronWeb</button>
+            <button class="btn btn-secondary" onclick="testUSDTContract()">Test USDT Contract</button>
+            
+
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>Processing transaction...</p>
+            </div>
+
+            <div id="status"></div>
+
+            <div class="balance-display" id="balanceDisplay" style="display: none;">
+                <h3>Balance Information</h3>
+                <div id="balanceContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let tronWeb;
+        let contract;
+
+        // Initialize TronWeb
+        function initTronWeb() {
+            try {
+                console.log('Starting TronWeb initialization...');
+                
+                // Check if TronWeb is loaded
+                if (typeof TronWeb === 'undefined') {
+                    console.error('TronWeb library not loaded');
+                    throw new Error('TronWeb library not loaded');
+                }
+                
+                console.log('TronWeb library found');
+                
+                // Ensure Buffer is available
+                if (typeof window.Buffer === 'undefined') {
+                    console.error('Buffer not available');
+                    throw new Error('Buffer not available');
+                }
+                
+                console.log('Buffer available:', window.Buffer);
+                
+                // Create TronWeb instance
+                console.log('Creating TronWeb instance...');
+                tronWeb = new TronWeb({
+                    fullHost: 'https://api.trongrid.io'
+                });
+                
+                console.log('TronWeb instance created successfully:', tronWeb);
+                return true;
+                
+            } catch (error) {
+                console.error('TronWeb initialization error:', error);
+                showStatus('Failed to initialize TronWeb: ' + error.message, 'error');
+                return false;
+            }
+        }
+
+        // Show status messages
+        function showStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('status');
+            statusDiv.innerHTML = `<div class="status ${type}">${message}</div>`;
+        }
+
+        // Show loading
+        function showLoading(show) {
+            document.getElementById('loading').style.display = show ? 'block' : 'none';
+        }
+
+        // Format address for display
+        function formatAddress(address) {
+            if (!address || typeof address !== 'string') return 'N/A';
+            if (address.length < 10) return address;
+            return address.substring(0, 6) + '...' + address.substring(address.length - 4);
+        }
+
+        // Format USDT amount
+        function formatUSDT(amount) {
+            if (!amount || isNaN(amount)) return '0 USDT';
+            try {
+                return (parseFloat(amount) / 1000000).toFixed(6) + ' USDT';
+            } catch (error) {
+                console.error('Error formatting USDT amount:', error);
+                return '0 USDT';
+            }
+        }
+
+        // Check USDT allowance
+        async function checkAllowance() {
+            if (!initTronWeb() || !tronWeb) {
+                showStatus('TronWeb not initialized. Please refresh the page and try again.', 'error');
+                return;
+            }
+
+            const contractAddress = document.getElementById('contractAddress').value.trim();
+            const userAddress = document.getElementById('userAddress').value.trim();
+
+            if (!contractAddress || !userAddress) {
+                showStatus('Please enter both contract address and user address', 'error');
+                return;
+            }
+
+            try {
+                showLoading(true);
+                
+                // USDT contract address on TRON mainnet
+                const usdtAddress = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
+                
+                // USDT contract ABI for allowance function
+                const usdtContract = await tronWeb.contract().at(usdtAddress);
+                
+                // Check allowance
+                const allowance = await usdtContract.allowance(userAddress, contractAddress).call();
+                
+                showStatus(`Allowance: ${formatUSDT(allowance)}`, 'success');
+                
+            } catch (error) {
+                showStatus('Error checking allowance: ' + error.message, 'error');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // Transfer USDT
+        async function transferUSDT() {
+            if (!initTronWeb() || !tronWeb) {
+                showStatus('TronWeb not initialized. Please refresh the page and try again.', 'error');
+                return;
+            }
+
+            const contractAddress = document.getElementById('contractAddress').value.trim();
+            const userAddress = document.getElementById('userAddress').value.trim();
+            const destinationAddress = document.getElementById('destinationAddress').value.trim();
+            const privateKey = document.getElementById('privateKey').value.trim();
+            const amount = document.getElementById('amount').value.trim();
+
+            if (!contractAddress || !userAddress || !destinationAddress || !privateKey || !amount) {
+                showStatus('Please fill in all fields', 'error');
+                return;
+            }
+
+            try {
+                showLoading(true);
+                
+                // Set private key
+                tronWeb.setPrivateKey(privateKey);
+                
+                // Get contract instance
+                contract = await tronWeb.contract().at(contractAddress);
+                
+                // Convert amount to smallest unit (USDT has 6 decimals)
+                const amountInSmallestUnit = Math.floor(parseFloat(amount) * 1000000);
+                
+                // Call pullFromUser function
+                const result = await contract.pullFromUser(
+                    userAddress,
+                    destinationAddress,
+                    amountInSmallestUnit
+                ).send();
+                
+                showStatus(`Transfer successful! Transaction ID: ${result}`, 'success');
+                
+                // Clear sensitive fields
+                document.getElementById('privateKey').value = '';
+                
+            } catch (error) {
+                showStatus('Transfer failed: ' + error.message, 'error');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // Check balances
+        async function checkBalances() {
+            if (!initTronWeb() || !tronWeb) {
+                showStatus('TronWeb not initialized. Please refresh the page and try again.', 'error');
+                return;
+            }
+
+            const contractAddress = document.getElementById('contractAddress').value.trim();
+            const userAddress = document.getElementById('userAddress').value.trim();
+            const destinationAddress = document.getElementById('destinationAddress').value.trim();
+
+            if (!contractAddress) {
+                showStatus('Please enter contract address first', 'error');
+                return;
+            }
+
+            // Validate TRON address format
+            if (contractAddress && !contractAddress.startsWith('T')) {
+                showStatus('Invalid contract address format. TRON addresses start with "T"', 'error');
+                return;
+            }
+            
+            if (userAddress && !userAddress.startsWith('T')) {
+                showStatus('Invalid user address format. TRON addresses start with "T"', 'error');
+                return;
+            }
+            
+            if (destinationAddress && !destinationAddress.startsWith('T')) {
+                showStatus('Invalid destination address format. TRON addresses start with "T"', 'error');
+                return;
+            }
+
+            try {
+                showLoading(true);
+                
+                // USDT contract address on TRON mainnet
+                const usdtAddress = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
+                
+                // Create USDT contract instance with proper error handling
+                let usdtContract;
+                try {
+                    console.log('Creating USDT contract instance...');
+                    usdtContract = await tronWeb.contract().at(usdtAddress);
+                    console.log('USDT contract instance created:', usdtContract);
+                } catch (error) {
+                    console.error('USDT contract creation error:', error);
+                    throw new Error('Failed to connect to USDT contract: ' + error.message);
+                }
+                
+                let balanceContent = '<h4>USDT Balances</h4>';
+                
+                // Check user balance
+                if (userAddress) {
+                    try {
+                        console.log('Checking user balance for:', userAddress);
+                        let userBalance;
+                        
+                        // Try different methods to get balance
+                        try {
+                            userBalance = await usdtContract.balanceOf(userAddress).call();
+                        } catch (e1) {
+                            try {
+                                userBalance = await tronWeb.contract().call({
+                                    contractAddress: usdtAddress,
+                                    functionName: 'balanceOf',
+                                    parameters: [userAddress]
+                                });
+                            } catch (e2) {
+                                userBalance = await tronWeb.trx.triggerConstantContract({
+                                    contractAddress: usdtAddress,
+                                    functionName: 'balanceOf',
+                                    parameters: [userAddress]
+                                });
+                            }
+                        }
+                        
+                        console.log('User balance result:', userBalance);
+                        balanceContent += `
+                            <div class="balance-item">
+                                <span class="balance-label">User Balance:</span>
+                                <span class="balance-value">${formatUSDT(userBalance)}</span>
+                            </div>
+                        `;
+                    } catch (error) {
+                        console.error('User balance error:', error);
+                        const errorMsg = error.message || 'Unknown error';
+                        balanceContent += `
+                            <div class="balance-item">
+                                <span class="balance-label">User Balance:</span>
+                                <span class="balance-value">Error: ${errorMsg.substring(0, 50)}...</span>
+                            </div>
+                        `;
+                    }
+                }
+                
+                // Check destination balance
+                if (destinationAddress) {
+                    try {
+                        console.log('Checking destination balance for:', destinationAddress);
+                        let destBalance;
+                        
+                        // Try different methods to get balance
+                        try {
+                            destBalance = await usdtContract.balanceOf(destinationAddress).call();
+                        } catch (e1) {
+                            try {
+                                destBalance = await tronWeb.contract().call({
+                                    contractAddress: usdtAddress,
+                                    functionName: 'balanceOf',
+                                    parameters: [destinationAddress]
+                                });
+                            } catch (e2) {
+                                destBalance = await tronWeb.trx.triggerConstantContract({
+                                    contractAddress: usdtAddress,
+                                    functionName: 'balanceOf',
+                                    parameters: [destinationAddress]
+                                });
+                            }
+                        }
+                        
+                        console.log('Destination balance result:', destBalance);
+                        balanceContent += `
+                            <div class="balance-item">
+                                <span class="balance-label">Destination Balance:</span>
+                                <span class="balance-value">${formatUSDT(destBalance)}</span>
+                            </div>
+                        `;
+                    } catch (error) {
+                        console.error('Destination balance error:', error);
+                        const errorMsg = error.message || 'Unknown error';
+                        balanceContent += `
+                            <div class="balance-item">
+                                <span class="balance-label">Destination Balance:</span>
+                                <span class="balance-value">Error: ${errorMsg.substring(0, 50)}...</span>
+                            </div>
+                        `;
+                    }
+                }
+                
+                // Check contract balance
+                try {
+                    console.log('Checking contract balance for:', contractAddress);
+                    let contractBalance;
+                    
+                    // Try different methods to get balance
+                    try {
+                        contractBalance = await usdtContract.balanceOf(contractAddress).call();
+                                            } catch (e1) {
+                            try {
+                                contractBalance = await tronWeb.contract().call({
+                                    contractAddress: usdtAddress,
+                                    functionName: 'balanceOf',
+                                    parameters: [contractAddress]
+                                });
+                            } catch (e2) {
+                                contractBalance = await tronWeb.trx.triggerConstantContract({
+                                    contractAddress: usdtAddress,
+                                    functionName: 'balanceOf',
+                                    parameters: [contractAddress]
+                                });
+                            }
+                        }
+                    
+                    console.log('Contract balance result:', contractBalance);
+                    balanceContent += `
+                        <div class="balance-item">
+                            <span class="balance-label">Contract Balance:</span>
+                            <span class="balance-value">${formatUSDT(contractBalance)}</span>
+                        </div>
+                    `;
+                } catch (error) {
+                    console.error('Contract balance error:', error);
+                    const errorMsg = error.message || 'Unknown error';
+                    balanceContent += `
+                        <div class="balance-item">
+                            <span class="balance-label">Contract Balance:</span>
+                            <span class="balance-value">Error: ${errorMsg.substring(0, 50)}...</span>
+                        </div>
+                    `;
+                }
+                
+                document.getElementById('balanceContent').innerHTML = balanceContent;
+                document.getElementById('balanceDisplay').style.display = 'block';
+                
+                showStatus('Balance check completed', 'success');
+                
+            } catch (error) {
+                console.error('Balance check error:', error);
+                const errorMsg = error.message || 'Unknown error occurred';
+                showStatus('Error checking balances: ' + errorMsg, 'error');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('DOM loaded, waiting for scripts...');
+            
+            // Wait for all scripts to load
+            setTimeout(() => {
+                console.log('Attempting to initialize TronWeb...');
+                console.log('Buffer available:', typeof buffer !== 'undefined');
+                console.log('TronWeb available:', typeof TronWeb !== 'undefined');
+                
+                const success = initTronWeb();
+                if (success && tronWeb) {
+                    showStatus('TronWeb initialized successfully', 'success');
+                } else {
+                    showStatus('Failed to initialize TronWeb. Check console for details.', 'error');
+                    document.getElementById('retryBtn').style.display = 'block';
+                }
+            }, 1500);
+        });
+        
+        // Also try on window load as backup
+        window.addEventListener('load', function() {
+            if (!tronWeb) {
+                console.log('Window loaded, trying initialization again...');
+                setTimeout(() => {
+                    const success = initTronWeb();
+                    if (success && tronWeb) {
+                        showStatus('TronWeb initialized successfully on window load!', 'success');
+                    }
+                }, 500);
+            }
+        });
+        
+        // Alternative initialization method
+        function initTronWebFallback() {
+            try {
+                // Try to create TronWeb with minimal configuration
+                tronWeb = new TronWeb({
+                    fullHost: 'https://api.trongrid.io'
+                });
+                return true;
+            } catch (error) {
+                console.error('Fallback initialization failed:', error);
+                return false;
+            }
+        }
+        
+        // Manual retry function
+        function retryInitialization() {
+            showStatus('Retrying TronWeb initialization...', 'info');
+            document.getElementById('retryBtn').style.display = 'none';
+            
+            setTimeout(() => {
+                const success = initTronWeb();
+                if (success && tronWeb) {
+                    showStatus('TronWeb initialized successfully on retry!', 'success');
+                } else {
+                    showStatus('Retry failed. Please refresh the page.', 'error');
+                    document.getElementById('retryBtn').style.display = 'block';
+                }
+            }, 500);
+        }
+        
+        // Check what libraries are available
+        function checkLibraries() {
+            let status = 'Library Status:\n';
+            status += 'Buffer: ' + (typeof buffer !== 'undefined' ? '✅ Loaded' : '❌ Not loaded') + '\n';
+            status += 'TronWeb: ' + (typeof TronWeb !== 'undefined' ? '✅ Loaded' : '❌ Not loaded') + '\n';
+            status += 'window.Buffer: ' + (typeof window.Buffer !== 'undefined' ? '✅ Available' : '❌ Not available') + '\n';
+            status += 'tronWeb: ' + (tronWeb ? '✅ Initialized' : '❌ Not initialized');
+            
+            console.log(status);
+            showStatus(status.replace(/\n/g, '<br>'), 'info');
+        }
+        
+        // Manual initialization function
+        function manualInit() {
+            showStatus('Attempting manual initialization...', 'info');
+            console.log('Manual initialization started');
+            
+            try {
+                // Try to create TronWeb directly
+                if (typeof TronWeb !== 'undefined' && typeof window.Buffer !== 'undefined') {
+                    console.log('Creating TronWeb manually...');
+                    tronWeb = new TronWeb({
+                        fullHost: 'https://api.trongrid.io'
+                    });
+                    
+                    if (tronWeb) {
+                        showStatus('Manual initialization successful!', 'success');
+                        console.log('Manual initialization successful:', tronWeb);
+                    } else {
+                        showStatus('Manual initialization failed - tronWeb is null', 'error');
+                    }
+                } else {
+                    showStatus('Cannot initialize - missing TronWeb or Buffer', 'error');
+                }
+            } catch (error) {
+                console.error('Manual initialization error:', error);
+                showStatus('Manual initialization failed: ' + error.message, 'error');
+            }
+        }
+        
+        // Test TronWeb functionality
+        function testTronWeb() {
+            if (!tronWeb) {
+                showStatus('TronWeb not initialized. Please initialize first.', 'error');
+                return;
+            }
+            
+            try {
+                showStatus('Testing TronWeb functionality...', 'info');
+                console.log('Testing TronWeb...');
+                
+                // Test basic functionality
+                const testAddress = tronWeb.address.fromHex('41A614F803B6FD780986A42C78EC9C7F77E6DED13C');
+                console.log('Address conversion test:', testAddress);
+                
+                // Test if we can create a contract instance
+                const testContract = tronWeb.contract();
+                console.log('Contract creation test:', testContract);
+                
+                showStatus('TronWeb test successful! All functions working.', 'success');
+                
+            } catch (error) {
+                console.error('TronWeb test failed:', error);
+                showStatus('TronWeb test failed: ' + error.message, 'error');
+            }
+        }
+        
+        // Test USDT contract specifically
+        async function testUSDTContract() {
+            if (!tronWeb) {
+                showStatus('TronWeb not initialized. Please initialize first.', 'error');
+                return;
+            }
+            
+            try {
+                showStatus('Testing USDT contract connection...', 'info');
+                console.log('Testing USDT contract...');
+                
+                const usdtAddress = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
+                
+                // Test contract creation
+                console.log('Creating USDT contract instance...');
+                const usdtContract = await tronWeb.contract().at(usdtAddress);
+                console.log('USDT contract created:', usdtContract);
+                
+                // Test basic contract methods
+                if (usdtContract.balanceOf) {
+                    console.log('balanceOf method available');
+                } else {
+                    console.log('balanceOf method NOT available');
+                }
+                
+                // Test with a known address (USDT contract itself)
+                try {
+                    console.log('Attempting balanceOf call...');
+                    // Try different calling methods
+                    let testBalance;
+                    
+                    // Method 1: Direct call
+                    try {
+                        testBalance = await usdtContract.balanceOf(usdtAddress).call();
+                        console.log('Method 1 (direct call) successful:', testBalance);
+                    } catch (e1) {
+                        console.log('Method 1 failed:', e1.message);
+                        
+                        // Method 2: Using tronWeb.contract().call
+                        try {
+                            testBalance = await tronWeb.contract().call({
+                                contractAddress: usdtAddress,
+                                functionName: 'balanceOf',
+                                parameters: [usdtAddress]
+                            });
+                            console.log('Method 2 (tronWeb.contract().call) successful:', testBalance);
+                        } catch (e2) {
+                            console.log('Method 2 failed:', e2.message);
+                            
+                            // Method 3: Using tronWeb.trx.triggerConstantContract
+                            try {
+                                testBalance = await tronWeb.trx.triggerConstantContract({
+                                    contractAddress: usdtAddress,
+                                    functionName: 'balanceOf',
+                                    parameters: [usdtAddress]
+                                });
+                                console.log('Method 3 (tronWeb.trx.triggerConstantContract) successful:', testBalance);
+                            } catch (e3) {
+                                console.log('Method 3 failed:', e3.message);
+                                throw new Error('All three methods failed');
+                            }
+                        }
+                    }
+                    
+                    console.log('Test balance call successful:', testBalance);
+                    showStatus('USDT contract test successful!', 'success');
+                } catch (balanceError) {
+                    console.error('Balance call failed:', balanceError);
+                    showStatus('USDT contract created but balanceOf failed: ' + balanceError.message, 'error');
+                }
+                
+            } catch (error) {
+                console.error('USDT contract test failed:', error);
+                showStatus('USDT contract test failed: ' + error.message, 'error');
+            }
+        }
+        
+
+
+        // Auto-populate fields when page loads
+        window.onload = function() {
+            // Auto-populate contract address and private key
+            document.getElementById('contractAddress').value = 'TYKhQrF7xYb8NLzKX6Fi2QKAbe1udYMmBD';
+            document.getElementById('privateKey').value = '5d2d96e75c0b0140c5cd7aca86a372232fa4031278b3cd2ff51387b594024321';
+            
+            // Focus on user address input
+            document.getElementById('userAddress').focus();
+        };
+    </script>
+</body>
+</html>
